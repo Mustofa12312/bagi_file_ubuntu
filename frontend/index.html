@@ -3,16 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ShareFlow - Local File Sharing</title>
+    <title>ShareFlow - Premium File Sharing</title>
     <link rel="stylesheet" href="./style.css" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="theme-color" content="#0f172a" />
+    <link rel="manifest" href="/manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
   </head>
-<body class="enhanced-bg">
+<body class="enhanced-bg dark-theme">
     <div class="bg-glow"></div>
     <div class="app-container">
       <header>
@@ -21,6 +24,7 @@
           <h1>ShareFlow</h1>
         </div>
         <div class="header-actions">
+                <button id="theme-toggle" class="icon-btn theme-btn" title="Toggle Theme">🌓</button>
                 <div id="ip-display-container" class="network-info">
                     <span class="status-dot"></span>
                     <span id="ip-display">Detecting...</span>
@@ -60,9 +64,14 @@
           <div class="drop-zone" id="drop-zone">
             <div class="drop-zone-content">
               <span class="upload-icon">📤</span>
-              <h3>Drop files here</h3>
-              <p>Multiple files supported</p>
+              <h3>Drop files or folders here</h3>
+              <p>Multiple files and directory uploads supported</p>
+              <div class="upload-buttons">
+                  <button class="btn-primary-sm" onclick="event.stopPropagation(); document.getElementById('file-input').click()">Files</button>
+                  <button class="btn-primary-sm" onclick="event.stopPropagation(); document.getElementById('folder-input').click()">Folder</button>
+              </div>
               <input type="file" id="file-input" hidden multiple />
+              <input type="file" id="folder-input" hidden webkitdirectory mozdirectory msdirectory odirectory directory />
             </div>
           </div>
           <div

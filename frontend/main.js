@@ -1,10 +1,13 @@
 import QRCode from 'qrcode';
+import { io } from 'socket.io-client';
 
 const API_BASE = '/api';
+const socket = io(window.location.origin.replace('5173', '3000').replace('5174', '3000'));
 
 // DOM Elements
 const dropZone = document.getElementById('drop-zone');
 const fileInput = document.getElementById('file-input');
+const folderInput = document.getElementById('folder-input');
 const fileGrid = document.getElementById('file-grid');
 const ipDisplay = document.getElementById('ip-display');
 const refreshBtn = document.getElementById('refresh-btn');
@@ -22,6 +25,7 @@ const qrUrlText = document.getElementById('qr-url-text');
 const copyIpBtn = document.getElementById('copy-ip-btn');
 const toastContainer = document.getElementById('toast-container');
 const mobileFab = document.getElementById('mobile-fab');
+const themeToggle = document.getElementById('theme-toggle');
 
 // Preview elements
 const previewModal = document.getElementById('preview-modal');
@@ -38,12 +42,22 @@ let currentPort = '';
 
 // Initialize
 fetchFiles();
+initTheme();
+registerServiceWorker();
+
+// Real-Time Updates
+socket.on('files-updated', () => {
+    fetchFiles();
+    showToast('Files updated in real-time', 'info');
+});
 
 // Event Listeners
 refreshBtn.addEventListener('click', () => {
     fetchFiles();
     showToast('Refreshing file list...', 'info');
 });
+
+themeToggle.addEventListener('click', toggleTheme);
 
 searchInput.addEventListener('input', (e) => {
     filterFiles(e.target.value);
@@ -68,6 +82,12 @@ dropZone.addEventListener('click', () => fileInput.click());
 mobileFab.addEventListener('click', () => fileInput.click());
 
 fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+        uploadFiles(Array.from(e.target.files));
+    }
+});
+
+folderInput.addEventListener('change', (e) => {
     if (e.target.files.length > 0) {
         uploadFiles(Array.from(e.target.files));
     }
@@ -169,10 +189,13 @@ function renderFiles(files) {
 
 async function uploadFiles(files) {
     const formData = new FormData();
-    files.forEach(file => formData.append('files', file));
+    files.forEach(file => {
+        // preserve folder structure in path if possible (optional)
+        formData.append('files', file, file.webkitRelativePath || file.name);
+    });
 
     progressContainer.classList.remove('hidden');
-    uploadFilename.textContent = files.length > 1 ? `Uploading ${files.length} files...` : files[0].name;
+    uploadFilename.textContent = files.length > 1 ? `Uploading ${files.length} items...` : files[0].name;
     
     try {
         const xhr = new XMLHttpRequest();
@@ -188,11 +211,10 @@ async function uploadFiles(files) {
 
         xhr.onload = function() {
             if (xhr.status === 200) {
-                showToast(`Successfully uploaded ${files.length} file(s)`, 'success');
+                showToast(`Successfully uploaded ${files.length} item(s)`, 'success');
                 setTimeout(() => {
                     progressContainer.classList.add('hidden');
                     progressFill.style.width = '0%';
-                    fetchFiles();
                 }, 1000);
             } else {
                 showToast('Upload failed', 'error');
@@ -238,7 +260,6 @@ window.deleteFile = async (name) => {
         });
         if (response.ok) {
             showToast('File deleted successfully', 'success');
-            fetchFiles();
         } else {
             showToast('Failed to delete file', 'error');
         }
@@ -247,6 +268,25 @@ window.deleteFile = async (name) => {
         showToast('Network error while deleting', 'error');
     }
 };
+
+// Theme Logic
+function initTheme() {
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    document.body.className = `enhanced-bg ${savedTheme}-theme`;
+    themeToggle.textContent = savedTheme === 'dark' ? '☀️' : '🌙';
+}
+
+function toggleTheme() {
+    const currentTheme = document.body.classList.contains('dark-theme') ? 'dark' : 'light';
+    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    
+    document.body.classList.remove('dark-theme', 'light-theme');
+    document.body.classList.add(`${newTheme}-theme`);
+    themeToggle.textContent = newTheme === 'dark' ? '☀️' : '🌙';
+    localStorage.setItem('theme', newTheme);
+    
+    showToast(`Switched to ${newTheme} mode`, 'info');
+}
 
 // Preview Functions
 window.showPreview = (name) => {
@@ -307,6 +347,17 @@ async function generateQRCode() {
         qrcodeContainer.appendChild(canvas);
     } catch (err) {
         console.error('QR error:', err);
+    }
+}
+
+// PWA Logic
+function registerServiceWorker() {
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/sw.js').catch(err => {
+                console.log('SW registration failed: ', err);
+            });
+        });
     }
 }
 

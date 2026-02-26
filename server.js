@@ -1,61 +1,68 @@
 const express = require('express');
 const multer = require('multer');
-const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
-const os = require('os');
+const cors = require('cors');
+const http = require('http');
+const { Server } = require('socket.io');
 
 const app = express();
-const PORT = 3000;
-
-// Middleware
-app.use(cors());
-app.use(express.json());
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-
-// Storage configuration for Multer
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        const uploadPath = path.join(__dirname, 'uploads');
-        if (!fs.existsSync(uploadPath)) {
-            fs.mkdirSync(uploadPath, { recursive: true });
-        }
-        cb(null, uploadPath);
-    },
-    filename: (req, file, cb) => {
-        // Keep original filename but avoid collisions if needed
-        // For local sharing, original filename is usually preferred
-        cb(null, file.originalname);
+const server = http.createServer(app);
+const io = new Server(server, {
+    cors: {
+        origin: "*",
+        methods: ["GET", "POST"]
     }
 });
 
-const upload = multer({ storage: storage });
+const PORT = process.env.PORT || 3000;
+const UPLOADS_DIR = path.join(__dirname, 'uploads');
 
-// Helper to get local IP address
-function getLocalIpAddress() {
-    const interfaces = os.networkInterfaces();
-    for (const devName in interfaces) {
-        const iface = interfaces[devName];
-        for (let i = 0; i < iface.length; i++) {
-            const alias = iface[i];
-            if (alias.family === 'IPv4' && alias.address !== '127.0.0.1' && !alias.internal) {
-                return alias.address;
+// Ensure uploads directory exists
+if (!fs.existsSync(UPLOADS_DIR)) {
+    fs.mkdirSync(UPLOADS_DIR);
+}
+
+app.use(cors());
+app.use(express.json());
+app.use('/uploads', express.static(UPLOADS_DIR));
+
+// Storage configuration
+const storage = multer.diskStorage({
+    destination: (req, file, cb) => {
+        cb(null, UPLOADS_DIR);
+    },
+    filename: (req, file, cb) => {
+        // Handle potentially duplicate filenames
+        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+        const originalName = file.originalname;
+        cb(null, originalName); // Keeping original name for simplicity in this local app
+    }
+});
+
+const upload = multer({ storage });
+
+// Helper to get local IP
+function getLocalIP() {
+    const { networkInterfaces } = require('os');
+    const nets = networkInterfaces();
+    for (const name of Object.keys(nets)) {
+        for (const net of nets[name]) {
+            if (net.family === 'IPv4' && !net.internal) {
+                return net.address;
             }
         }
     }
-    return '0.0.0.0';
+    return 'localhost';
 }
 
 // Routes
 app.get('/api/files', (req, res) => {
-    const uploadPath = path.join(__dirname, 'uploads');
-    fs.readdir(uploadPath, (err, files) => {
-        if (err) {
-            return res.status(500).json({ error: 'Unable to scan files' });
-        }
+    fs.readdir(UPLOADS_DIR, (err, files) => {
+        if (err) return res.status(500).json({ error: 'Failed to list files' });
         
-        const fileList = files.map(file => {
-            const stats = fs.statSync(path.join(uploadPath, file));
+        const fileDetails = files.map(file => {
+            const stats = fs.statSync(path.join(UPLOADS_DIR, file));
             return {
                 name: file,
                 size: stats.size,
@@ -63,41 +70,42 @@ app.get('/api/files', (req, res) => {
                 modified: stats.mtime
             };
         });
-        
+
         res.json({
-            files: fileList,
-            ip: getLocalIpAddress(),
+            files: fileDetails,
+            ip: getLocalIP(),
             port: PORT
         });
     });
 });
 
 app.post('/api/upload', upload.array('files'), (req, res) => {
-    if (!req.files || req.files.length === 0) {
-        return res.status(400).send('No files uploaded.');
-    }
-    res.json({ 
-        message: `${req.files.length} file(s) uploaded successfully`, 
-        files: req.files 
-    });
+    io.emit('files-updated'); // Notify all clients
+    res.json({ message: `${req.files.length} files uploaded successfully` });
 });
 
 app.delete('/api/files/:name', (req, res) => {
     const fileName = req.params.name;
-    const filePath = path.join(__dirname, 'uploads', fileName);
-    
+    const filePath = path.join(UPLOADS_DIR, fileName);
+
     if (fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);
-        res.json({ message: 'File deleted successfully' });
+        io.emit('files-updated'); // Notify all clients
+        res.json({ message: 'File deleted' });
     } else {
         res.status(404).json({ error: 'File not found' });
     }
 });
 
-// Serve frontend if in production (optional, we'll run vite dev for now)
-// app.use(express.static(path.join(__dirname, 'frontend/dist')));
+// Socket logic
+io.on('connection', (socket) => {
+    console.log('A user connected');
+    socket.on('disconnect', () => {
+        console.log('User disconnected');
+    });
+});
 
-app.listen(PORT, '0.0.0.0', () => {
+server.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running at http://localhost:${PORT}`);
-    console.log(`Local network IP: http://${getLocalIpAddress()}:${PORT}`);
+    console.log(`Local network IP: http://${getLocalIP()}:${PORT}`);
 });
