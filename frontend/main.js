@@ -211,13 +211,9 @@ async function handleUploads(files) {
     let completedCount = 0;
     const totalCount = files.length;
 
-    // Small files can go in parallel, large files sequentially
-    const largeFiles = files.filter(f => f.size > 20 * 1024 * 1024);
-    const smallFiles = files.filter(f => f.size <= 20 * 1024 * 1024);
-
-    // Process small files in chunks of MAX_CONCURRENT_UPLOADS
-    for (let i = 0; i < smallFiles.length; i += MAX_CONCURRENT_UPLOADS) {
-        const batch = smallFiles.slice(i, i + MAX_CONCURRENT_UPLOADS);
+    // Process all files in batches of MAX_CONCURRENT_UPLOADS for speed
+    for (let i = 0; i < files.length; i += MAX_CONCURRENT_UPLOADS) {
+        const batch = files.slice(i, i + MAX_CONCURRENT_UPLOADS);
         await Promise.all(batch.map(async file => {
             completedCount++;
             uploadFilename.textContent = `[${completedCount}/${totalCount}] Sending: ${file.name}`;
@@ -225,14 +221,7 @@ async function handleUploads(files) {
         }));
     }
 
-    // Process large files one by one for maximum stability
-    for (const file of largeFiles) {
-        completedCount++;
-        uploadFilename.textContent = `[${completedCount}/${totalCount}] Large file: ${file.name}`;
-        await uploadInChunks(file);
-    }
-
-    showToast(`Successfully processed ${totalCount} items!`, 'success');
+    showToast(`Successfully sent ${totalCount} items!`, 'success');
     
     setTimeout(() => {
         progressContainer.classList.add('hidden');
@@ -263,43 +252,6 @@ async function uploadSingleFile(file) {
             resolve();
         };
         xhr.send(formData);
-    });
-}
-
-async function uploadInChunks(file) {
-    const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
-
-    for (let i = 0; i < totalChunks; i++) {
-        const start = i * CHUNK_SIZE;
-        const end = Math.min(file.size, start + CHUNK_SIZE);
-        const chunk = file.slice(start, end);
-
-        const formData = new FormData();
-        formData.append('chunk', chunk);
-        formData.append('fileName', file.name);
-        formData.append('chunkIndex', i);
-        formData.append('totalChunks', totalChunks);
-
-        try {
-            await fetch(`${API_BASE}/upload/chunk`, {
-                method: 'POST',
-                body: formData
-            });
-            
-            const percent = Math.round(((i + 1) / totalChunks) * 100);
-            progressFill.style.width = percent + '%';
-            uploadPercentage.textContent = percent + '%';
-        } catch (error) {
-            showToast(`Stability issue with ${file.name}`, 'error');
-            return;
-        }
-    }
-
-    // Merge after all chunks
-    await fetch(`${API_BASE}/upload/merge`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fileName: file.name, totalChunks })
     });
 }
 

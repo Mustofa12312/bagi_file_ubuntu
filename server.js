@@ -17,12 +17,8 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 3000;
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
-const CHUNKS_DIR = path.join(__dirname, 'chunks');
-
 // Ensure directories exist
-[UPLOADS_DIR, CHUNKS_DIR].forEach(dir => {
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir);
-});
+if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR);
 
 app.use(cors());
 app.use(express.json());
@@ -54,17 +50,7 @@ const storage = multer.diskStorage({
     filename: (req, file, cb) => cb(null, file.originalname)
 });
 
-// Storage for chunks
-const chunkStorage = multer.diskStorage({
-    destination: (req, file, cb) => cb(null, CHUNKS_DIR),
-    filename: (req, file, cb) => {
-        const { fileName, chunkIndex } = req.body;
-        cb(null, `${fileName}.part_${chunkIndex}`);
-    }
-});
-
 const upload = multer({ storage });
-const uploadChunk = multer({ storage: chunkStorage });
 
 // Routes
 app.get('/api/files', (req, res) => {
@@ -91,7 +77,7 @@ app.get('/api/files', (req, res) => {
 
 app.post('/api/upload', upload.array('files'), (req, res) => {
     io.emit('files-updated'); // Notify all clients
-    res.json({ message: `${req.files.length} files uploaded successfully` });
+    res.json({ message: `${req.files ? req.files.length : 0} files uploaded successfully` });
 });
 
 app.delete('/api/files/:name', (req, res) => {
@@ -105,28 +91,6 @@ app.delete('/api/files/:name', (req, res) => {
     } else {
         res.status(404).json({ error: 'File not found' });
     }
-});
-
-// Chunked Upload Routes
-app.post('/api/upload/chunk', uploadChunk.single('chunk'), (req, res) => {
-    res.json({ message: 'Chunk uploaded' });
-});
-
-app.post('/api/upload/merge', async (req, res) => {
-    const { fileName, totalChunks } = req.body;
-    const filePath = path.join(UPLOADS_DIR, fileName);
-    const writeStream = fs.createWriteStream(filePath);
-
-    for (let i = 0; i < totalChunks; i++) {
-        const chunkPath = path.join(CHUNKS_DIR, `${fileName}.part_${i}`);
-        const chunkBuffer = fs.readFileSync(chunkPath);
-        writeStream.write(chunkBuffer);
-        fs.unlinkSync(chunkPath); // Delete chunk after merging
-    }
-
-    writeStream.end();
-    io.emit('files-updated');
-    res.json({ message: 'File merged successfully' });
 });
 
 // Socket logic

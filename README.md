@@ -5,7 +5,7 @@ GeniusShare is a cutting-edge local file-sharing web application featuring an iP
 ## Ultra-Premium Features 💎
 
 - **iPhone Glassmorphism UI**: High-intensity blur effects, shimmer animations, and smooth iOS-style transitions.
-- **Chunked Uploads**: Stable transfer for large files (2GB+) by breaking them into manageable 2MB parts.
+- **Fast Multi-Upload**: Sending many files and large folders directly to the server.
 - **Auto-Cleanup**: Server-side job that automatically deletes files older than 24 hours to optimize storage.
 - **Real-Time Sync**: Instant file list updates across all connected devices via Socket.io.
 - **PWA Support**: Installable as a standalone app on Android, iPhone, and Desktop.
