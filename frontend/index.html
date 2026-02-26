@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ShareFlow - Local File Sharing</title>
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+<body class="enhanced-bg">
+    <div class="bg-glow"></div>
+    <div class="app-container">
+      <header>
+        <div class="logo">
+          <span class="logo-icon">🚀</span>
+          <h1>ShareFlow</h1>
+        </div>
+        <div class="header-actions">
+                <div id="ip-display-container" class="network-info">
+                    <span class="status-dot"></span>
+                    <span id="ip-display">Detecting...</span>
+                    <button id="copy-ip-btn" class="mini-copy-btn" title="Copy URL">📋</button>
+                </div>
+                <button id="qr-btn" class="icon-btn qr-btn" title="Show QR Code">
+                    📱
+                </button>
+        </div>
+      </header>
+
+      <div id="qr-modal" class="modal hidden">
+        <div class="modal-content">
+          <button id="close-modal" class="close-btn">✕</button>
+          <h3>Scan to Connect</h3>
+          <p>Scan this code with your phone to open ShareFlow instantly.</p>
+          <div id="qrcode-container"></div>
+          <p class="qr-url" id="qr-url-text"></p>
+        </div>
+      </div>
+
+      <div id="preview-modal" class="modal preview-modal hidden">
+        <div class="modal-content preview-content">
+          <button id="close-preview" class="close-btn">✕</button>
+          <div id="preview-body" class="preview-body">
+            <!-- Preview content will be injected here -->
+          </div>
+          <div class="preview-footer">
+            <h4 id="preview-filename">File Name</h4>
+            <a id="preview-download" href="#" class="preview-download-btn" download>Download File</a>
+          </div>
+        </div>
+      </div>
+
+      <main>
+        <section class="upload-section">
+          <div class="drop-zone" id="drop-zone">
+            <div class="drop-zone-content">
+              <span class="upload-icon">📤</span>
+              <h3>Drop files here</h3>
+              <p>Multiple files supported</p>
+              <input type="file" id="file-input" hidden multiple />
+            </div>
+          </div>
+          <div
+            id="upload-progress-container"
+            class="upload-progress-container hidden"
+          >
+            <div class="progress-info">
+              <span id="upload-filename">filename.ext</span>
+              <span id="upload-percentage">0%</span>
+            </div>
+            <div class="progress-bar">
+              <div id="progress-fill" class="progress-fill"></div>
+            </div>
+          </div>
+        </section>
+
+          <div class="section-header">
+            <div class="title-with-count">
+                <h2>Shared Files</h2>
+                <span id="file-count" class="count-badge">0</span>
+            </div>
+            <div class="header-tools">
+                <div class="search-box">
+                    <span class="search-icon">🔍</span>
+                    <input type="text" id="search-input" placeholder="Search files...">
+                </div>
+                <button id="refresh-btn" class="icon-btn" title="Refresh list">🔄</button>
+            </div>
+          </div>
+          <div class="file-grid" id="file-grid">
+            <!-- Files will be injected here -->
+            <div class="loading-state">
+              <div class="spinner"></div>
+              <p>Scanning local network...</p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <p>
+          Connected on local Wi-Fi. Files are shared directly between your
+          devices.
+        </p>
+      </footer>
+      
+      <!-- Mobile Floating Action Button -->
+      <button id="mobile-fab" class="mobile-fab hidden-desktop" title="Upload Files">
+          <span>+</span>
+      </button>
+    </div>
+    <div id="toast-container" class="toast-container"></div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
