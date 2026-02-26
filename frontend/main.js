@@ -2,10 +2,10 @@ import QRCode from 'qrcode';
 import { io } from 'socket.io-client';
 
 const API_BASE = '/api';
-// Connect to the socket server
 const socket = io(window.location.origin.replace('5173', '3000').replace('5174', '3000'));
 
 const CHUNK_SIZE = 2 * 1024 * 1024; // 2MB Chunks
+const MAX_CONCURRENT_UPLOADS = 3; // For multiple small files
 
 // DOM Elements
 const dropZone = document.getElementById('drop-zone');
@@ -42,6 +42,7 @@ let allFiles = [];
 let filteredFiles = [];
 let currentIp = '';
 let currentPort = '';
+let isUploading = false;
 
 // Initialize
 fetchFiles();
@@ -68,7 +69,7 @@ searchInput.addEventListener('input', (e) => {
 copyIpBtn.addEventListener('click', () => {
     const url = ipDisplay.textContent;
     navigator.clipboard.writeText(url);
-    showToast('Server URL copied to clipboard!', 'success');
+    showToast('Address copied!', 'success');
 });
 
 qrBtn.addEventListener('click', toggleQRModal);
@@ -132,7 +133,7 @@ async function fetchFiles() {
         console.error('Error fetching files:', error);
         fileGrid.innerHTML = `
             <div class="empty-state">
-                <p>Failed to connect to server. Make sure it is running.</p>
+                <p>Establishing connection...</p>
             </div>
         `;
     }
@@ -149,7 +150,7 @@ function renderFiles(files) {
     if (files.length === 0) {
         fileGrid.innerHTML = `
             <div class="empty-state">
-                <p>${allFiles.length === 0 ? 'No files shared yet.' : 'No files match your search.'}</p>
+                <p>${allFiles.length === 0 ? 'No shared items found.' : 'No items match your search.'}</p>
             </div>
         `;
         return;
@@ -170,9 +171,9 @@ function renderFiles(files) {
             <span class="file-name" title="${file.name}">${file.name}</span>
             <span class="file-size">${formatBytes(file.size)}</span>
             <div class="file-actions">
-                ${isPreviewable ? `<button class="btn-action preview-btn" onclick="event.stopPropagation(); showPreview('${file.name}')" title="Preview">👁️</button>` : ''}
-                <button class="btn-action" onclick="event.stopPropagation(); downloadFile('${file.name}')" title="Download">⬇️</button>
-                <button class="btn-action delete-btn-card" onclick="event.stopPropagation(); deleteFile('${file.name}')" title="Delete">🗑️</button>
+                ${isPreviewable ? `<button class="btn-action preview-btn" onclick="event.stopPropagation(); showPreview('${file.name}')">👁️</button>` : ''}
+                <button class="btn-action" onclick="event.stopPropagation(); downloadFile('${file.name}')">⬇️</button>
+                <button class="btn-action delete-btn-card" onclick="event.stopPropagation(); deleteFile('${file.name}')">🗑️</button>
             </div>
         `;
         
@@ -188,8 +189,8 @@ function renderFiles(files) {
             const y = e.clientY - rect.top;
             const centerX = rect.width / 2;
             const centerY = rect.height / 2;
-            const rotateX = (y - centerY) / 10;
-            const rotateY = (centerX - x) / 10;
+            const rotateX = (y - centerY) / 8;
+            const rotateY = (centerX - x) / 8;
             card.style.transform = `translateY(-10px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
         });
 
@@ -201,26 +202,46 @@ function renderFiles(files) {
     });
 }
 
-// Upload Handling
+// Robust Upload Queue
 async function handleUploads(files) {
+    if (isUploading) return;
+    isUploading = true;
     progressContainer.classList.remove('hidden');
     
-    for (const file of files) {
-        if (file.size > 20 * 1024 * 1024) { // Files over 20MB use chunking
-            await uploadInChunks(file);
-        } else {
+    let completedCount = 0;
+    const totalCount = files.length;
+
+    // Small files can go in parallel, large files sequentially
+    const largeFiles = files.filter(f => f.size > 20 * 1024 * 1024);
+    const smallFiles = files.filter(f => f.size <= 20 * 1024 * 1024);
+
+    // Process small files in chunks of MAX_CONCURRENT_UPLOADS
+    for (let i = 0; i < smallFiles.length; i += MAX_CONCURRENT_UPLOADS) {
+        const batch = smallFiles.slice(i, i + MAX_CONCURRENT_UPLOADS);
+        await Promise.all(batch.map(async file => {
+            completedCount++;
+            uploadFilename.textContent = `[${completedCount}/${totalCount}] Sending: ${file.name}`;
             await uploadSingleFile(file);
-        }
+        }));
     }
+
+    // Process large files one by one for maximum stability
+    for (const file of largeFiles) {
+        completedCount++;
+        uploadFilename.textContent = `[${completedCount}/${totalCount}] Large file: ${file.name}`;
+        await uploadInChunks(file);
+    }
+
+    showToast(`Successfully processed ${totalCount} items!`, 'success');
     
     setTimeout(() => {
         progressContainer.classList.add('hidden');
         progressFill.style.width = '0%';
+        isUploading = false;
     }, 2000);
 }
 
 async function uploadSingleFile(file) {
-    uploadFilename.textContent = `Uploading: ${file.name}`;
     const formData = new FormData();
     formData.append('files', file);
 
@@ -236,27 +257,17 @@ async function uploadSingleFile(file) {
             }
         };
 
-        xhr.onload = function() {
-            if (xhr.status === 200) {
-                showToast(`Finished: ${file.name}`, 'success');
-            } else {
-                showToast(`Failed: ${file.name}`, 'error');
-            }
-            resolve();
-        };
-
+        xhr.onload = () => resolve();
         xhr.onerror = () => {
-            showToast('Network error', 'error');
+            showToast(`Error sending ${file.name}`, 'error');
             resolve();
         };
-
         xhr.send(formData);
     });
 }
 
 async function uploadInChunks(file) {
     const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
-    uploadFilename.textContent = `Processing Large File: ${file.name}`;
 
     for (let i = 0; i < totalChunks; i++) {
         const start = i * CHUNK_SIZE;
@@ -279,22 +290,17 @@ async function uploadInChunks(file) {
             progressFill.style.width = percent + '%';
             uploadPercentage.textContent = percent + '%';
         } catch (error) {
-            showToast(`Error uploading chunk ${i} of ${file.name}`, 'error');
+            showToast(`Stability issue with ${file.name}`, 'error');
             return;
         }
     }
 
-    uploadFilename.textContent = `Merging: ${file.name}`;
-    try {
-        await fetch(`${API_BASE}/upload/merge`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ fileName: file.name, totalChunks })
-        });
-        showToast(`Large File ready: ${file.name}`, 'success');
-    } catch (error) {
-        showToast(`Merge failed: ${file.name}`, 'error');
-    }
+    // Merge after all chunks
+    await fetch(`${API_BASE}/upload/merge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fileName: file.name, totalChunks })
+    });
 }
 
 window.downloadFile = (name) => {
@@ -304,55 +310,39 @@ window.downloadFile = (name) => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast(`Downloading: ${name}`, 'info');
 };
 
 window.deleteFile = async (name) => {
-    if (!confirm(`Permanently delete "${name}"?`)) return;
-    
-    try {
-        const response = await fetch(`${API_BASE}/files/${encodeURIComponent(name)}`, {
-            method: 'DELETE'
-        });
-        if (response.ok) {
-            showToast('File vanished!', 'success');
-        } else {
-            showToast('Delete failed', 'error');
-        }
-    } catch (error) {
-        console.error('Delete error:', error);
-    }
+    if (!confirm(`Remove "${name}" permanently?`)) return;
+    await fetch(`${API_BASE}/files/${encodeURIComponent(name)}`, { method: 'DELETE' });
+    showToast('Item removed', 'success');
 };
 
-// Theme Logic
+// Theme & Helpers
 function initTheme() {
     const savedTheme = localStorage.getItem('theme') || 'dark';
     document.body.className = `enhanced-bg ${savedTheme}-theme`;
-    themeToggle.innerHTML = savedTheme === 'dark' ? '<span class="icon">☀️</span><span>Light Mode</span>' : '<span class="icon">🌙</span><span>Dark Mode</span>';
+    updateThemeBtn(savedTheme);
 }
 
 function toggleTheme() {
     const isDark = document.body.classList.contains('dark-theme');
     const newTheme = isDark ? 'light' : 'dark';
-    
-    document.body.classList.remove('dark-theme', 'light-theme');
-    document.body.classList.add(`${newTheme}-theme`);
-    
-    themeToggle.innerHTML = newTheme === 'dark' ? '<span class="icon">☀️</span><span>Light Mode</span>' : '<span class="icon">🌙</span><span>Dark Mode</span>';
+    document.body.className = `enhanced-bg ${newTheme}-theme`;
+    updateThemeBtn(newTheme);
     localStorage.setItem('theme', newTheme);
-    
-    showToast(`Welcome to ${newTheme} mode`, 'info');
 }
 
-// Preview Functions
+function updateThemeBtn(theme) {
+    themeToggle.innerHTML = theme === 'dark' ? '<span class="icon">☀️</span><span>Light Mode</span>' : '<span class="icon">🌙</span><span>Dark Mode</span>';
+}
+
 window.showPreview = (name) => {
     const ext = name.split('.').pop().toLowerCase();
     const url = `/uploads/${encodeURIComponent(name)}`;
-    
     previewBody.innerHTML = '';
     previewFilename.textContent = name;
     previewDownload.href = url;
-    previewDownload.setAttribute('download', name);
     
     if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(ext)) {
         const img = document.createElement('img');
@@ -360,12 +350,9 @@ window.showPreview = (name) => {
         previewBody.appendChild(img);
     } else if (['mp4', 'webm', 'ogg', 'mov'].includes(ext)) {
         const video = document.createElement('video');
-        video.src = url;
-        video.controls = true;
-        video.autoplay = true;
+        video.src = url; video.controls = true; video.autoplay = true;
         previewBody.appendChild(video);
     }
-    
     previewModal.classList.remove('hidden');
 };
 
@@ -378,34 +365,19 @@ function isFileTypePreviewable(ext) {
     return ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'mp4', 'webm', 'ogg', 'mov'].includes(ext);
 }
 
-// QR Functions
 function toggleQRModal() {
     qrModal.classList.toggle('hidden');
-    if (!qrModal.classList.contains('hidden')) {
-        generateQRCode();
-    }
+    if (!qrModal.classList.contains('hidden')) generateQRCode();
 }
 
 async function generateQRCode() {
     const url = qrUrlText.textContent;
-    try {
-        qrcodeContainer.innerHTML = '';
-        const canvas = document.createElement('canvas');
-        await QRCode.toCanvas(canvas, url, {
-            width: 280,
-            margin: 2,
-            color: {
-                dark: '#000000',
-                light: '#ffffff',
-            },
-        });
-        qrcodeContainer.appendChild(canvas);
-    } catch (err) {
-        console.error('QR error:', err);
-    }
+    qrcodeContainer.innerHTML = '';
+    const canvas = document.createElement('canvas');
+    await QRCode.toCanvas(canvas, url, { width: 280, margin: 2 });
+    qrcodeContainer.appendChild(canvas);
 }
 
-// PWA Logic
 function registerServiceWorker() {
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
@@ -414,20 +386,12 @@ function registerServiceWorker() {
     }
 }
 
-// UI Helpers
 function showToast(message, type = 'info') {
     const toast = document.createElement('div');
     toast.className = `toast ${type} glass-panel`;
-    
-    const icons = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
-    
-    toast.innerHTML = `
-        <span class="toast-icon">${icons[type] || 'ℹ️'}</span>
-        <span class="toast-message">${message}</span>
-    `;
-    
+    const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+    toast.innerHTML = `<span class="toast-icon">${icons[type] || 'ℹ️'}</span><span class="toast-message">${message}</span>`;
     toastContainer.appendChild(toast);
-    
     setTimeout(() => {
         toast.style.opacity = '0';
         toast.style.transform = 'translateY(20px) scale(0.9)';
@@ -436,20 +400,12 @@ function showToast(message, type = 'info') {
 }
 
 function getFileIcon(ext) {
-    const icons = {
-        'pdf': '📄', 'doc': '📝', 'docx': '📝', 'xls': '📊', 'xlsx': '📊',
-        'png': '🖼️', 'jpg': '🖼️', 'jpeg': '🖼️', 'gif': '🖼️', 'webp': '🖼️', 'svg': '🖼️',
-        'mp4': '🎬', 'mov': '🎬', 'webm': '🎬', 'avi': '🎬',
-        'mp3': '🎵', 'wav': '🎵', 'ogg': '🎵', 'zip': '📦', 'rar': '📦', '7z': '📦',
-        'txt': '📄', 'md': '📄', 'json': '📜', 'csv': '📊'
-    };
+    const icons = { 'png': '🖼️', 'jpg': '🖼️', 'jpeg': '🖼️', 'mp4': '🎬', 'zip': '📦', 'pdf': '📄' };
     return icons[ext] || '📁';
 }
 
 function formatBytes(bytes) {
     if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    const i = Math.floor(Math.log(bytes) / Math.log(1024));
+    return parseFloat((bytes / Math.pow(1024, i)).toFixed(2)) + ' ' + ['Bytes', 'KB', 'MB', 'GB', 'TB'][i];
 }

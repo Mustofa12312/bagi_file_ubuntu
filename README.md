@@ -1,6 +1,6 @@
-# ShareFlow - Ultra-Premium Local File Sharing
+# GeniusShare - Ultra-Premium Local File Sharing
 
-ShareFlow is a cutting-edge local file-sharing web application featuring an iPhone-style glassmorphism UI. It is designed for fast, elegant, and stable file transfers (supporting 2GB+) between devices on the same Wi-Fi network.
+GeniusShare is a cutting-edge local file-sharing web application featuring an iPhone-style glassmorphism UI. It is designed for fast, elegant, and stable file transfers (supporting 2GB+) between devices on the same Wi-Fi network.
 
 ## Ultra-Premium Features 💎
 
