@@ -17,44 +17,54 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 3000;
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
+const CHUNKS_DIR = path.join(__dirname, 'chunks');
 
-// Ensure uploads directory exists
-if (!fs.existsSync(UPLOADS_DIR)) {
-    fs.mkdirSync(UPLOADS_DIR);
-}
+// Ensure directories exist
+[UPLOADS_DIR, CHUNKS_DIR].forEach(dir => {
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir);
+});
 
 app.use(cors());
 app.use(express.json());
 app.use('/uploads', express.static(UPLOADS_DIR));
 
-// Storage configuration
+// Auto-Cleanup Job: Runs every hour, deletes files older than 24h
+setInterval(() => {
+    console.log('Running auto-cleanup job...');
+    fs.readdir(UPLOADS_DIR, (err, files) => {
+        if (err) return;
+        const now = Date.now();
+        const expiry = 24 * 60 * 60 * 1000; // 24 hours
+
+        files.forEach(file => {
+            const filePath = path.join(UPLOADS_DIR, file);
+            const stats = fs.statSync(filePath);
+            if (now - stats.mtimeMs > expiry) {
+                fs.unlinkSync(filePath);
+                console.log(`Auto-deleted expired file: ${file}`);
+            }
+        });
+        io.emit('files-updated');
+    });
+}, 60 * 60 * 1000); // Every hour
+
+// Storage configuration for normal uploads
 const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        cb(null, UPLOADS_DIR);
-    },
+    destination: (req, file, cb) => cb(null, UPLOADS_DIR),
+    filename: (req, file, cb) => cb(null, file.originalname)
+});
+
+// Storage for chunks
+const chunkStorage = multer.diskStorage({
+    destination: (req, file, cb) => cb(null, CHUNKS_DIR),
     filename: (req, file, cb) => {
-        // Handle potentially duplicate filenames
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        const originalName = file.originalname;
-        cb(null, originalName); // Keeping original name for simplicity in this local app
+        const { fileName, chunkIndex } = req.body;
+        cb(null, `${fileName}.part_${chunkIndex}`);
     }
 });
 
 const upload = multer({ storage });
-
-// Helper to get local IP
-function getLocalIP() {
-    const { networkInterfaces } = require('os');
-    const nets = networkInterfaces();
-    for (const name of Object.keys(nets)) {
-        for (const net of nets[name]) {
-            if (net.family === 'IPv4' && !net.internal) {
-                return net.address;
-            }
-        }
-    }
-    return 'localhost';
-}
+const uploadChunk = multer({ storage: chunkStorage });
 
 // Routes
 app.get('/api/files', (req, res) => {
@@ -95,6 +105,28 @@ app.delete('/api/files/:name', (req, res) => {
     } else {
         res.status(404).json({ error: 'File not found' });
     }
+});
+
+// Chunked Upload Routes
+app.post('/api/upload/chunk', uploadChunk.single('chunk'), (req, res) => {
+    res.json({ message: 'Chunk uploaded' });
+});
+
+app.post('/api/upload/merge', async (req, res) => {
+    const { fileName, totalChunks } = req.body;
+    const filePath = path.join(UPLOADS_DIR, fileName);
+    const writeStream = fs.createWriteStream(filePath);
+
+    for (let i = 0; i < totalChunks; i++) {
+        const chunkPath = path.join(CHUNKS_DIR, `${fileName}.part_${i}`);
+        const chunkBuffer = fs.readFileSync(chunkPath);
+        writeStream.write(chunkBuffer);
+        fs.unlinkSync(chunkPath); // Delete chunk after merging
+    }
+
+    writeStream.end();
+    io.emit('files-updated');
+    res.json({ message: 'File merged successfully' });
 });
 
 // Socket logic
