@@ -1,21 +1,23 @@
-# ShareFlow - Local File Sharing Web App
+# ShareFlow - Ultra-Premium Local File Sharing
 
-ShareFlow is a premium local file-sharing web application designed for fast and elegant file transfers between devices on the same Wi-Fi network. Built with Node.js and Vite, it features a glassmorphism UI, real-time search, multi-file uploads, and instant media previews.
+ShareFlow is a cutting-edge local file-sharing web application featuring an iPhone-style glassmorphism UI. It is designed for fast, elegant, and stable file transfers (supporting 2GB+) between devices on the same Wi-Fi network.
 
-## Features 🚀
+## Ultra-Premium Features 💎
 
-- **Premium UI/UX**: Modern dark mode with glassmorphism and animated backgrounds.
-- **Multi-File Upload**: Drag & drop or select multiple files at once.
-- **Instant Media Previews**: View images and play videos directly in the app.
-- **QR Code Connection**: Scan to open the app instantly on mobile devices.
-- **Minimalist Mobile UI**: Optimized for Android and iPhone with a native-feel interface.
-- **Real-Time Search**: Quickly find shared files.
-- **Toast Notifications**: Interactive feedback for all actions.
+- **iPhone Glassmorphism UI**: High-intensity blur effects, shimmer animations, and smooth iOS-style transitions.
+- **Chunked Uploads**: Stable transfer for large files (2GB+) by breaking them into manageable 2MB parts.
+- **Auto-Cleanup**: Server-side job that automatically deletes files older than 24 hours to optimize storage.
+- **Real-Time Sync**: Instant file list updates across all connected devices via Socket.io.
+- **PWA Support**: Installable as a standalone app on Android, iPhone, and Desktop.
+- **Folder Upload**: Support for uploading entire directory structures.
+- **Theme Toggle**: Seamless switching between premium Light and Dark modes.
+- **Instant Media Previews**: View images and play videos directly in a high-end modal.
+- **QR Connection**: Scan to connect mobile devices instantly.
 
 ## Tech Stack
 
-- **Backend**: Node.js, Express.js, Multer
-- **Frontend**: Vite, Vanilla JavaScript, CSS
+- **Backend**: Node.js, Express, Multer, Socket.io
+- **Frontend**: Vite, Vanilla JavaScript, CSS, Socket.io-client
 - **Utilities**: QRCode.js
 
 ## Getting Started
@@ -35,7 +37,7 @@ ShareFlow is a premium local file-sharing web application designed for fast and 
 
 3. **Access**:
    - Desktop: `http://localhost:5173`
-   - Mobile: Use the local IP displayed or scan the QR code.
+   - Mobile: Scan the QR code or use the local IP displayed in the app.
 
 ## License
 
