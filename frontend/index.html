@@ -1,130 +1,160 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ShareFlow - Premium File Sharing</title>
+    <title>ShareFlow - Liquid Experience</title>
     <link rel="stylesheet" href="./style.css" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#000000" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
   </head>
 <body class="enhanced-bg dark-theme">
-    <div class="noise-overlay"></div>
-    <div class="bg-glow"></div>
-    <div class="app-container">
-      <header>
-        <div class="logo">
-          <span class="logo-icon">🚀</span>
-          <h1>ShareFlow</h1>
-        </div>
-        <div class="header-actions">
-                <button id="theme-toggle" class="icon-btn theme-btn" title="Toggle Theme">🌓</button>
-                <div id="ip-display-container" class="network-info">
-                    <span class="status-dot"></span>
-                    <span id="ip-display">Detecting...</span>
-                    <button id="copy-ip-btn" class="mini-copy-btn" title="Copy URL">📋</button>
-                </div>
-                <button id="qr-btn" class="icon-btn qr-btn" title="Show QR Code">
-                    📱
-                </button>
-        </div>
-      </header>
-
-      <div id="qr-modal" class="modal hidden">
-        <div class="modal-content">
-          <button id="close-modal" class="close-btn">✕</button>
-          <h3>Scan to Connect</h3>
-          <p>Scan this code with your phone to open ShareFlow instantly.</p>
-          <div id="qrcode-container"></div>
-          <p class="qr-url" id="qr-url-text"></p>
-        </div>
-      </div>
-
-      <div id="preview-modal" class="modal preview-modal hidden">
-        <div class="modal-content preview-content">
-          <button id="close-preview" class="close-btn">✕</button>
-          <div id="preview-body" class="preview-body">
-            <!-- Preview content will be injected here -->
-          </div>
-          <div class="preview-footer">
-            <h4 id="preview-filename">File Name</h4>
-            <a id="preview-download" href="#" class="preview-download-btn" download>Download File</a>
-          </div>
-        </div>
-      </div>
-
-      <main>
-        <section class="upload-section">
-          <div class="drop-zone" id="drop-zone">
-            <div class="drop-zone-content">
-              <span class="upload-icon">📤</span>
-              <h3>Drop files or folders here</h3>
-              <p>Multiple files and directory uploads supported</p>
-              <div class="upload-buttons">
-                  <button class="btn-primary-sm" onclick="event.stopPropagation(); document.getElementById('file-input').click()">Files</button>
-                  <button class="btn-primary-sm" onclick="event.stopPropagation(); document.getElementById('folder-input').click()">Folder</button>
-              </div>
-              <input type="file" id="file-input" hidden multiple />
-              <input type="file" id="folder-input" hidden webkitdirectory mozdirectory msdirectory odirectory directory />
-            </div>
-          </div>
-          <div
-            id="upload-progress-container"
-            class="upload-progress-container hidden"
-          >
-            <div class="progress-info">
-              <span id="upload-filename">filename.ext</span>
-              <span id="upload-percentage">0%</span>
-            </div>
-            <div class="progress-bar">
-              <div id="progress-fill" class="progress-fill"></div>
-            </div>
-          </div>
-        </section>
-
-          <div class="section-header">
-            <div class="title-with-count">
-                <h2>Shared Files</h2>
-                <span id="file-count" class="count-badge">0</span>
-            </div>
-            <div class="header-tools">
-                <div class="search-box">
-                    <span class="search-icon">🔍</span>
-                    <input type="text" id="search-input" placeholder="Search files...">
-                </div>
-                <button id="refresh-btn" class="icon-btn" title="Refresh list">🔄</button>
-            </div>
-          </div>
-          <div class="file-grid" id="file-grid">
-            <!-- Files will be injected here -->
-            <div class="loading-state">
-              <div class="spinner"></div>
-              <p>Scanning local network...</p>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <footer>
-        <p>
-          Connected on local Wi-Fi. Files are shared directly between your
-          devices.
-        </p>
-      </footer>
-      
-      <!-- Mobile Floating Action Button -->
-      <button id="mobile-fab" class="mobile-fab hidden-desktop" title="Upload Files">
-          <span>+</span>
-      </button>
+    <!-- Liquid Background Elements -->
+    <div class="liquid-bg">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+        <div class="blob blob-4"></div>
+        <div class="noise-overlay"></div>
     </div>
+
+    <main class="fluid-layout">
+      <!-- Sidebar / Navigation Panel -->
+      <nav class="glass-panel side-panel">
+          <div class="logo">
+              <div class="logo-symbol">
+                  <div class="inner-symbol"></div>
+              </div>
+              <h1>ShareFlow</h1>
+          </div>
+          
+          <div class="nav-groups">
+              <div class="nav-group">
+                  <span class="group-label">System</span>
+                  <div id="ip-display-container" class="network-badge">
+                      <div class="status-indicator">
+                          <span class="dot pulse"></span>
+                          <span>Online</span>
+                      </div>
+                      <div class="ip-address" id="ip-display">0.0.0.0</div>
+                      <button id="copy-ip-btn" class="action-icon-btn" title="Copy Address">📋</button>
+                  </div>
+              </div>
+
+              <div class="nav-group">
+                  <span class="group-label">Appearance</span>
+                  <button id="theme-toggle" class="nav-btn">
+                      <span class="icon">🌓</span>
+                      <span>Switch Theme</span>
+                  </button>
+              </div>
+          </div>
+
+          <div class="side-footer">
+              <button id="qr-btn" class="qr-btn-premium">
+                  <span class="icon">📱</span>
+                  <span>Connect Phone</span>
+              </button>
+          </div>
+      </nav>
+
+      <!-- Content Area -->
+      <section class="main-panel">
+          <!-- Top Bar -->
+          <header class="top-header">
+              <div class="search-container">
+                  <span class="search-icon">🔍</span>
+                  <input type="text" id="search-input" placeholder="Search your files..." />
+              </div>
+              <div class="top-actions">
+                  <button id="refresh-btn" class="refresh-icon-btn" title="Refresh List">🔄</button>
+                  <div class="file-count-container">
+                      <span class="count-val" id="file-count">0</span>
+                      <span class="count-label">Files</span>
+                  </div>
+              </div>
+          </header>
+
+          <!-- Upload Panel -->
+          <div class="glass-panel upload-panel" id="drop-zone">
+              <div class="upload-content">
+                  <div class="upload-art">
+                      <div class="orb"></div>
+                      <span class="icon">🚀</span>
+                  </div>
+                  <h2>Drop files anywhere</h2>
+                  <p>Send large files and folders instantly</p>
+                  <div class="action-row">
+                      <button class="glass-button primary" onclick="event.stopPropagation(); document.getElementById('file-input').click()">
+                          <span>Select Files</span>
+                      </button>
+                      <button class="glass-button secondary" onclick="event.stopPropagation(); document.getElementById('folder-input').click()">
+                          <span>Upload Folder</span>
+                      </button>
+                  </div>
+                  <input type="file" id="file-input" hidden multiple />
+                  <input type="file" id="folder-input" hidden webkitdirectory directory />
+              </div>
+          </div>
+
+          <!-- Progress Floating Panel -->
+          <div id="upload-progress-container" class="glass-panel progress-panel hidden">
+              <div class="progress-header">
+                  <span id="upload-filename">Uploading...</span>
+                  <span id="upload-percentage">0%</span>
+              </div>
+              <div class="progress-track">
+                  <div id="progress-fill" class="progress-fill"></div>
+              </div>
+          </div>
+
+          <!-- Files Grid -->
+          <div class="files-container">
+              <div class="file-grid" id="file-grid">
+                  <!-- Files appear here -->
+              </div>
+          </div>
+      </section>
+    </main>
+
+    <!-- PWA / Mobile FAB -->
+    <button id="mobile-fab" class="premium-fab hidden-desktop">
+        <span class="icon">+</span>
+    </button>
+
+    <!-- Modals -->
+    <div id="qr-modal" class="modal hidden">
+      <div class="modal-content glass-panel">
+        <h3>Connect Device</h3>
+        <p>Scan the code to access your files</p>
+        <div id="qrcode-container"></div>
+        <div class="qr-url" id="qr-url-text"></div>
+        <button id="close-modal" class="glass-button secondary">Close</button>
+      </div>
+    </div>
+
+    <div id="preview-modal" class="modal hidden preview-modal">
+      <div class="modal-content glass-panel large-modal">
+        <div class="preview-header">
+            <h4 id="preview-filename">File Preview</h4>
+            <button id="close-preview" class="close-btn">&times;</button>
+        </div>
+        <div class="preview-body" id="preview-body"></div>
+        <div class="preview-footer">
+          <a id="preview-download" class="glass-button primary" href="#">Download</a>
+        </div>
+      </div>
+    </div>
+
     <div id="toast-container" class="toast-container"></div>
+
     <script type="module" src="./main.js"></script>
   </body>
 </html>
